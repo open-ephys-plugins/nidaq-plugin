@@ -172,7 +172,14 @@ class NIDAQmx : public Thread
 {
 public:
     NIDAQmx (NIDAQDevice* device_);
-    ~NIDAQmx() {};
+    ~NIDAQmx()
+    {
+        if (isThreadRunning())
+        {
+            signalThreadShouldExit();
+            waitForThreadToExit (2000);
+        }
+    };
 
     /* Pointer to the active device */
     NIDAQDevice* device;

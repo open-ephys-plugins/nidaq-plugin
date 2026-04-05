@@ -383,6 +383,7 @@ bool NIDAQThread::stopAcquisition()
     if (mNIDAQ->isThreadRunning())
     {
         mNIDAQ->signalThreadShouldExit();
+        mNIDAQ->waitForThreadToExit (2000); // Wait up to 2 seconds for thread to finish and release resources
     }
     return true;
 }

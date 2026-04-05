@@ -476,9 +476,10 @@ void NIDAQmx::run()
                     DAQmx_Val_ChanForAllLines));
 
                 /* In general, only Port0 supports hardware timing */
-                if (portIdx == 0)
+                /* USB devices do not support hardware timing for digital input - they only support on-demand timing */
+                if (portIdx == 0 && !device->isUSBDevice)
                 {
-                    if (numActiveAnalogInputs && numActiveDigitalInputs) // USB devices do not have an internal clock and instead use CPU, so we can't configure the sample clock timing
+                    if (numActiveAnalogInputs && numActiveDigitalInputs)
                         DAQmxErrChk (NIDAQ::DAQmxCfgSampClkTiming (
                             taskHandleDI, // task handle
                             trigName, // source : NULL means use internal clock, we will sync to analog input clock
@@ -549,6 +550,10 @@ void NIDAQmx::run()
                 eventCodes[i] = 0;
 
             int portIdx = 0;
+            
+            /* For USB devices, use on-demand (software) timing - read 1 sample at a time */
+            NIDAQ::int32 diSampsPerChan = device->isUSBDevice ? 1 : numSampsPerChan;
+            
             for (auto& taskHandleDI : taskHandlesDI)
             {
                 if (digitalReadSize == 32)
@@ -556,45 +561,70 @@ void NIDAQmx::run()
                     NIDAQ::uInt32 di_data_32_[CHANNEL_BUFFER_SIZE];
                     DAQmxErrChk (NIDAQ::DAQmxReadDigitalU32 (
                         taskHandleDI,
-                        numSampsPerChan,
+                        diSampsPerChan,
                         timeout,
                         DAQmx_Val_GroupByScanNumber,
                         di_data_32_,
-                        numSampsPerChan,
+                        diSampsPerChan,
                         &di_read,
                         NULL));
-                    for (int i = 0; i < numSampsPerChan; i++)
-                        eventCodes[i] |= (di_data_32_[i] << PORT_SIZE * portIdx);
+                    /* For USB devices, replicate the single sample across all analog samples */
+                    if (device->isUSBDevice)
+                    {
+                        for (int i = 0; i < numSampsPerChan; i++)
+                            eventCodes[i] |= (di_data_32_[0] << PORT_SIZE * portIdx);
+                    }
+                    else
+                    {
+                        for (int i = 0; i < numSampsPerChan; i++)
+                            eventCodes[i] |= (di_data_32_[i] << PORT_SIZE * portIdx);
+                    }
                 }
                 else if (digitalReadSize == 16)
                 {
                     NIDAQ::uInt16 di_data_16_[CHANNEL_BUFFER_SIZE];
                     DAQmxErrChk (NIDAQ::DAQmxReadDigitalU16 (
                         taskHandleDI,
-                        numSampsPerChan,
+                        diSampsPerChan,
                         timeout,
                         DAQmx_Val_GroupByScanNumber,
                         di_data_16_,
-                        numSampsPerChan,
+                        diSampsPerChan,
                         &di_read,
                         NULL));
-                    for (int i = 0; i < numSampsPerChan; i++)
-                        eventCodes[i] |= (di_data_16_[i] << PORT_SIZE * portIdx);
+                    if (device->isUSBDevice)
+                    {
+                        for (int i = 0; i < numSampsPerChan; i++)
+                            eventCodes[i] |= (di_data_16_[0] << PORT_SIZE * portIdx);
+                    }
+                    else
+                    {
+                        for (int i = 0; i < numSampsPerChan; i++)
+                            eventCodes[i] |= (di_data_16_[i] << PORT_SIZE * portIdx);
+                    }
                 }
                 else if (digitalReadSize == 8)
                 {
                     NIDAQ::uInt8 di_data_8_[CHANNEL_BUFFER_SIZE];
                     DAQmxErrChk (NIDAQ::DAQmxReadDigitalU8 (
                         taskHandleDI,
-                        numSampsPerChan,
+                        diSampsPerChan,
                         timeout,
                         DAQmx_Val_GroupByScanNumber,
                         di_data_8_,
-                        numSampsPerChan,
+                        diSampsPerChan,
                         &di_read,
                         NULL));
-                    for (int i = 0; i < numSampsPerChan; i++)
-                        eventCodes[i] |= (di_data_8_[i] << PORT_SIZE * portIdx);
+                    if (device->isUSBDevice)
+                    {
+                        for (int i = 0; i < numSampsPerChan; i++)
+                            eventCodes[i] |= (di_data_8_[0] << PORT_SIZE * portIdx);
+                    }
+                    else
+                    {
+                        for (int i = 0; i < numSampsPerChan; i++)
+                            eventCodes[i] |= (di_data_8_[i] << PORT_SIZE * portIdx);
+                    }
                 }
 
                 portIdx++;
